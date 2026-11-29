@@ -39,11 +39,17 @@ button.danger { background: none; color: var(--bad); border: 1px solid var(--bad
 .log li small { display: block; }
 .log li.review, .case.pending { border-left-color: var(--warn); }
 .log li.masked, .case.upheld { border-left-color: var(--bad); }
+.log li.mine > span { font-weight: 600; }
+.log li small.priv { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 4px; }
+#roomMembers { margin: 8px 0 0; }
+#roomLog { min-height: 200px; max-height: 55vh; overflow-y: auto; }
 #nameResult.allowed { color: var(--ok); } #nameResult.review { color: var(--warn); } #nameResult.masked { color: var(--bad); }
 .case { border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
 .case p { margin: 6px 0; overflow-wrap: anywhere; }
 .case .row { margin-top: 8px; }
 .quote { font-family: ui-monospace, monospace; background: var(--bg); padding: 6px 8px; border-radius: 4px; }
+.badges { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.badge.tag { border-color: var(--accent); color: var(--accent); }
 .badge { font-size: .8rem; padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; }
 .tables { display: grid; gap: 16px; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }

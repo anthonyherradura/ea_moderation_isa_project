@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="chat">
+  <header>
+    <h1 id="title"></h1>
+    <nav id="navigation">
+      <a id="playerNav" href="player.html"></a>
+      <a id="chatNav" aria-current="page" aria-disabled="true" tabindex="-1"></a>
+      <a id="adminNav" href="admin.html" hidden></a>
+    </nav>
+    <div id="session" hidden>
+      <span id="who"></span>
+      <span id="usage"></span>
+      <button id="logout"></button>
+    </div>
+  </header>
+
+  <p id="status" role="status"></p>
+
+  <main>
+    <section id="app" hidden>
+      <section id="room">
+        <div class="row spread">
+          <h2 id="roomTitle"></h2>
+          <button id="roomJoin" type="button"></button>
+          <button id="roomLeave" type="button" class="secondary" hidden></button>
+        </div>
+        <p id="roomMembers" class="muted"></p>
+        <ul id="roomLog" class="log"></ul>
+        <form id="roomForm" class="row" hidden>
+          <input id="roomText" maxlength="500" required>
+          <button id="roomSend" type="submit"></button>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="messages.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

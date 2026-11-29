@@ -46,6 +46,7 @@ async function api(method, path, body) {
 
 function showLoggedOut() {
   me = null;
+  if (typeof socket !== 'undefined' && socket) socket.close();
   if (page !== 'login') location.replace('index.html');
   if ($('auth')) $('auth').hidden = false;
   if ($('app')) $('app').hidden = true;
@@ -144,6 +145,70 @@ if ($('chatForm')) {
   });
 }
 
+// ---- Chat room (WebSocket) -------------------------------------------------
+
+var socket = null;
+const WS_URL = API.replace(/^http/, 'ws').replace(/\/api\/v1$/, '') + '/ws/chat';
+
+function setRoomUi(joined) {
+  $('roomJoin').hidden = joined;
+  $('roomLeave').hidden = !joined;
+  $('roomForm').hidden = !joined;
+  if (!joined) $('roomMembers').textContent = STR.roomEmpty;
+}
+
+function addRoomMessage(m) {
+  const mine = m.userId === me.id;
+  const item = el('li', null, `${m.decision}${mine ? ' mine' : ''}`);
+  item.append(el('span', `${mine ? STR.you : m.name}: ${m.text}`));
+  if (m.decision !== 'allowed') item.append(el('small', STR.decision[m.decision]));
+  if (mine && m.receipt) {
+    // Scores and the case number are private to the sender.
+    item.append(el('small', scoreSummary(m.receipt), 'priv'));
+    showUsage(m.receipt.usage.apiCalls, m.receipt.usage.freeCalls);
+    if (m.receipt.caseId) loadReviews();
+  }
+  $('roomLog').append(item);
+  item.scrollIntoView({ block: 'nearest' });
+}
+
+if ($('roomJoin')) {
+  $('roomTitle').textContent = STR.roomTitle;
+  $('roomJoin').textContent = STR.join;
+  $('roomLeave').textContent = STR.leave;
+  $('roomSend').textContent = STR.send;
+  $('roomText').placeholder = STR.roomPlaceholder;
+  setRoomUi(false);
+
+  $('roomJoin').addEventListener('click', () => {
+    socket = new WebSocket(WS_URL); // the auth cookie is sent automatically
+    socket.onopen = () => {
+      $('roomLog').replaceChildren();
+      setRoomUi(true);
+      setStatus('');
+    };
+    socket.onclose = () => {
+      socket = null;
+      setRoomUi(false);
+    };
+    socket.onmessage = (event) => {
+      const m = JSON.parse(event.data);
+      if (m.type === 'chat') addRoomMessage(m);
+      else if (m.type === 'presence') $('roomMembers').textContent = STR.members(m.members.map((x) => x.name), m.max);
+      else if (m.type === 'error') setStatus(m.error, true);
+    };
+  });
+
+  $('roomLeave').addEventListener('click', () => socket && socket.close());
+
+  $('roomForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ text: $('roomText').value }));
+    $('roomText').value = '';
+  });
+}
+
 if ($('nameForm')) {
   $('nameForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -161,7 +226,10 @@ if ($('nameForm')) {
 function renderCase(c) {
   const card = el('article', null, `case ${c.status}`);
   const head = el('div', null, 'row spread');
-  head.append(el('strong', STR.caseHeader(c)), el('span', c.status, 'badge'));
+  const badges = el('span', null, 'badges');
+  if (c.source === 'chat_room') badges.append(el('span', STR.fromChatRoom, 'badge tag'));
+  badges.append(el('span', c.status, 'badge'));
+  head.append(el('strong', STR.caseHeader(c)), badges);
   card.append(head, el('p', c.text, 'quote'));
 
   const ai = [STR.aiDecision[c.aiDecision]];
@@ -232,6 +300,7 @@ async function loadStats() {
 const pageTitles = {
   login: STR.loginPageTitle,
   player: STR.playerPageTitle,
+  chat: STR.chatPageTitle,
   admin: STR.adminPageTitle,
 };
 document.title = pageTitles[page];
@@ -241,7 +310,7 @@ for (const [id, text] of Object.entries({
   login: STR.login, register: STR.register, logout: STR.logout, privacy: STR.privacy,
   chatTitle: STR.chatTitle, chatSend: STR.send, nameTitle: STR.nameTitle, nameSend: STR.check,
   reviewRefresh: STR.refresh, adminTitle: STR.adminTitle, adminRefresh: STR.refresh,
-  playerTitle: STR.playerTitle, playerNav: STR.playerNav, adminNav: STR.adminNav,
+  playerTitle: STR.playerTitle, playerNav: STR.playerNav, chatNav: STR.chatNav, adminNav: STR.adminNav,
 })) if ($(id)) $(id).textContent = text;
 
 if ($('chatText')) $('chatText').placeholder = STR.chatPlaceholder;
