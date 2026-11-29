@@ -4,6 +4,7 @@ import { parseCookie } from 'cookie';
 import { config } from './config.js';
 import { one } from './db.js';
 import { addApiCall } from './auth.js';
+import { MSG } from './messages.js';
 import { moderate } from './moderation.js';
 
 // Multi-player chat room over a WebSocket at /ws/chat. Every message goes through
@@ -66,11 +67,11 @@ function onConnect(ws, user) {
   for (const [old, u] of room.clients) {
     if (u.id !== user.id) continue;
     room.clients.delete(old);
-    send(old, { type: 'error', error: 'You joined from another tab or window.' });
+    send(old, { type: 'error', error: MSG.chatReplaced });
     old.close(4003, 'replaced');
   }
   if (room.clients.size >= MAX_USERS) {
-    send(ws, { type: 'error', error: 'The room is full (4 players max).' });
+    send(ws, { type: 'error', error: MSG.roomFull(MAX_USERS) });
     return ws.close(4001, 'room full');
   }
 
@@ -83,7 +84,7 @@ function onConnect(ws, user) {
   let lastSent = 0;
   ws.on('message', (raw) => {
     const now = Date.now();
-    if (now - lastSent < MIN_GAP_MS) return send(ws, { type: 'error', error: 'Slow down a little.' });
+    if (now - lastSent < MIN_GAP_MS) return send(ws, { type: 'error', error: MSG.chatTooFast });
     lastSent = now;
 
     let text;
@@ -130,7 +131,7 @@ function onConnect(ws, user) {
         }
       } catch (err) {
         console.error('chat moderation failed:', err.message);
-        send(ws, { type: 'error', error: 'Could not send that message.' });
+        send(ws, { type: 'error', error: MSG.chatSendFailed });
       }
     });
   });
