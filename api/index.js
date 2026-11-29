@@ -6,14 +6,15 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { all, initDb, run } from './db.js';
 import { MSG } from './messages.js';
-import { authRouter, requireAuth, requireRole } from './auth.js';
+import { authRouter, countUsage, requireAuth, requireRole } from './auth.js';
 import { moderationRouter } from './moderation.js';
 import { attachChat } from './chat.js';
 
 const app = express();
 app.set('trust proxy', config.trustProxy);
 app.use(helmet());
-app.use(cors({ origin: config.clientOrigins, credentials: true }));
+// exposedHeaders: the client is on another origin, so it can only read X-Api-Calls if it is listed.
+app.use(cors({ origin: config.clientOrigins, credentials: true, exposedHeaders: ['X-Api-Calls'] }));
 app.use(rateLimit({ windowMs: 60_000, limit: 120, message: { error: MSG.tooManyRequests } }));
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
@@ -37,7 +38,7 @@ app.use('/api/v1', (req, res, next) => {
 });
 
 const adminRouter = express.Router();
-adminRouter.get('/admin/stats', requireAuth, requireRole('admin'), async (req, res) => {
+adminRouter.get('/admin/stats', requireAuth, countUsage, requireRole('admin'), async (req, res) => {
   res.json({
     endpoints: await all('SELECT method, endpoint, requests FROM endpoint_stats ORDER BY endpoint, method'),
     users: await all('SELECT id, email, role, api_calls AS apiCalls FROM users ORDER BY id'),

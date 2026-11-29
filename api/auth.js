@@ -37,6 +37,22 @@ export async function requireAuth(req, res, next) {
   next();
 }
 
+/** Adds one to the user's API call count, in the database and on the user object. */
+export async function addApiCall(user) {
+  await run('UPDATE users SET api_calls = api_calls + 1 WHERE id = ?', [user.id]);
+  user.api_calls += 1;
+}
+
+/** Counts this request as one API call for the logged-in user. Goes right after
+ *  requireAuth on every functional endpoint. Not counted: register, login, logout,
+ *  the docs, and CORS preflights (cors() answers those before any route runs). */
+export async function countUsage(req, res, next) {
+  await addApiCall(req.user);
+  // The new total, so the client can update its counter and free-limit warning after any call.
+  res.set('X-Api-Calls', String(req.user.api_calls));
+  next();
+}
+
 export const requireRole = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: MSG.forbidden });
 
@@ -89,4 +105,4 @@ authRouter.post('/auth/logout', (req, res) => {
   res.clearCookie(COOKIE, clearOptions).json({ message: MSG.loggedOut });
 });
 
-authRouter.get('/users/me', requireAuth, (req, res) => res.json(profile(req.user)));
+authRouter.get('/users/me', requireAuth, countUsage, (req, res) => res.json(profile(req.user)));

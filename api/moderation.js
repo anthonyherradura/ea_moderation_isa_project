@@ -5,19 +5,20 @@ import { all, one, run } from './db.js';
 import { decide, normalizeForModel } from './decide.js';
 import { predict } from './inference.js';
 import { MSG } from './messages.js';
-import { requireAuth, isModerator, validate } from './auth.js';
+import { requireAuth, countUsage, isModerator, validate } from './auth.js';
 
 export const moderationRouter = Router();
 // Only on this router's own paths, so unknown /api/v1/* paths still get a 404.
-moderationRouter.use(['/messages', '/usernames', '/reviews'], requireAuth);
+// Every request here (scoring and the review cases) counts as one API call.
+moderationRouter.use(['/messages', '/usernames', '/reviews'], requireAuth, countUsage);
 
 const mask = (text) => text.replace(/\S/g, '*');
 
 /** Scores one piece of text and applies OUR thresholds. The model only advises:
- *  the worst it can do by itself is mask a message, and that can be overturned. */
+ *  the worst it can do by itself is mask a message, and that can be overturned.
+ *  The caller has already counted the API call (countUsage, or chat.js). */
 export async function moderate(user, kind, text, source = 'direct') {
-  await run('UPDATE users SET api_calls = api_calls + 1 WHERE id = ?', [user.id]);
-  const apiCalls = user.api_calls + 1;
+  const apiCalls = user.api_calls;
 
   let scores = null;
   let topLabel = null;

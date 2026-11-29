@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { parseCookie } from 'cookie';
 import { config } from './config.js';
 import { one } from './db.js';
+import { addApiCall } from './auth.js';
 import { moderate } from './moderation.js';
 
 // Multi-player chat room over a WebSocket at /ws/chat. Every message goes through
@@ -96,8 +97,8 @@ function onConnect(ws, user) {
     // Chain on the room's queue so a slow model call cannot reorder messages.
     room.queue = room.queue.then(async () => {
       try {
+        await addApiCall(user); // one API call per chat message, like POST /messages/score
         const r = await moderate(user, 'message', text, 'chat_room');
-        user.api_calls = r.usage.apiCalls; // keep the in-memory copy current
         const base = {
           type: 'chat',
           userId: user.id,
