@@ -23,6 +23,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.24.6",
+    "swagger-ui-express": "^5.0.1",
     "ws": "^8.23.1"
   },
   "engines": {

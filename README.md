@@ -68,6 +68,18 @@ the review queue with a warning (5 s timeout, one retry, circuit breaker).
 | DELETE | `/reviews/:id` | Owner or admin |
 | GET | `/admin/stats` | Admin: requests per endpoint, calls per user |
 
+**API docs:** OpenAPI 3 with Swagger UI at `/doc/` on the API server
+(http://localhost:3000/doc/ locally), with the raw spec at `/doc/openapi.json`.
+The spec is [api/openapi.js](api/openapi.js). Log in with **Try it out** on
+`POST /auth/login`, and the other calls on the page use that cookie.
+
+**Usage counting:** every request to an endpoint above counts as one API call for
+the logged-in user, whatever the result. So does each chat-room message. Register,
+login, logout, the docs and CORS preflight requests are not counted. Each counted
+response has an `X-Api-Calls` header with the new total. Each account gets
+`FREE_CALLS` (20) free calls. Once they are used up, the API keeps working, AI
+responses carry a warning, and the client shows a warning banner on every page.
+
 ## How a decision is made
 
 [api/decide.js](api/decide.js) turns the model's six scores into a decision.
@@ -136,7 +148,8 @@ Face offline mode, so the running service depends only on the files on its disk.
 
 - `api/` – Express server: `auth.js`, `moderation.js` (scoring + review CRUD),
   `decide.js` (thresholds), `inference.js` (adapter), `db.js` (MySQL schema
-  and query helpers), `messages.js` (user-facing strings)
+  and query helpers), `messages.js` (user-facing strings), `openapi.js`
+  (the OpenAPI 3 spec served at `/doc/`)
 - `inference/` – `app.py` (FastAPI + toxic-bert), `Dockerfile`, and `mock.js`
 - `client/` – static client and its tiny server (`/config.js` comes from `API_URL`)
   - `index.html` – login and registration
@@ -146,7 +159,6 @@ Face offline mode, so the running service depends only on the files on its disk.
 
 ## Not done yet
 
-- Swagger docs at `/doc/` (Milestone 2).
 - Retention limit on stored review-case text.
 - A full decision history: a case keeps only its latest decision.
 

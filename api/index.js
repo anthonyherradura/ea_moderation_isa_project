@@ -4,11 +4,13 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import swaggerUi from 'swagger-ui-express';
 import { all, initDb, run } from './db.js';
 import { MSG } from './messages.js';
 import { authRouter, countUsage, requireAuth, requireRole } from './auth.js';
 import { moderationRouter } from './moderation.js';
 import { attachChat } from './chat.js';
+import { openapi } from './openapi.js';
 
 const app = express();
 app.set('trust proxy', config.trustProxy);
@@ -21,6 +23,11 @@ app.use(cookieParser());
 
 // Health check for the host (no auth, not counted).
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+// API docs: Swagger UI for the OpenAPI 3 spec, plus the raw spec. Not under /api/v1,
+// so the docs count neither toward a user's API calls nor in endpoint_stats.
+app.get('/doc/openapi.json', (req, res) => res.json(openapi));
+app.use('/doc', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'Moderation API docs' }));
 
 // Count requests per endpoint for the admin dashboard.
 app.use('/api/v1', (req, res, next) => {
