@@ -74,8 +74,10 @@ await sleep(300);
 check('fifth player is refused (close 4001)', five.closeCode === 4001, five.closeCode);
 const dup = await connect(users[0]);
 await sleep(300);
-check('same account twice is refused (close 4002)', dup.closeCode === 4002, dup.closeCode);
-check('room still has 4 after the refusals', lastPresence(clients[0]).members.length === 4);
+check('same account again takes over the seat (old socket closed 4003)', clients[0].closeCode === 4003, clients[0].closeCode);
+check('the new connection stays open', dup.ws.readyState === WebSocket.OPEN && dup.closeCode === null);
+clients[0] = dup; // the admin is now this connection
+check('room still has 4 after the refusal and the takeover', lastPresence(clients[0]).members.length === 4);
 
 // ---- Moderation through the room ----
 const [admin, mod, player, chat4] = clients;
@@ -111,6 +113,23 @@ const direct = cases.find((x) => x.text === 'direct idiot test');
 check('a case from the room has source chat_room', fromRoom?.source === 'chat_room', fromRoom?.source);
 check('the masked room message is tagged chat_room', cases.find((x) => x.text === 'kys')?.source === 'chat_room');
 check('a case from POST /messages/score has source direct', direct?.source === 'direct', direct?.source);
+
+// ---- History ----
+const hist = (cl) => cl.got.find((m) => m.type === 'history');
+check('the new admin connection got an empty history (joined before any chat)', hist(clients[0])?.messages.length === 0);
+const late = await connect(fifth, { cookie: fifth.cookie });
+await sleep(300);
+check('room is full so a late joiner is refused', late.closeCode === 4001, late.closeCode);
+clients[3].ws.close();
+await sleep(300);
+const late2 = await connect(fifth);
+await sleep(300);
+check('a late joiner receives the 3 earlier messages', hist(late2)?.messages.length === 3, hist(late2)?.messages.length);
+check('history has no scores or receipts',
+  hist(late2).messages.every((m) => !m.receipt && !('topScore' in m) && !('caseId' in m)));
+check('history keeps masked text masked', hist(late2).messages[2].text === '***');
+late2.ws.close();
+await sleep(300);
 
 // ---- Limits ----
 say(mod, 'one');

@@ -11,7 +11,10 @@ export const MAX_USERS = 4;
 const MIN_GAP_MS = 1000;
 
 // One room for now. clients: ws -> user. queue keeps messages in order.
-const room = { clients: new Map(), queue: Promise.resolve() };
+// history holds the last messages in their public form (no scores), so a player who
+// joins or comes back sees what was said. It lives in memory and resets on restart.
+const HISTORY_SIZE = 50;
+const room = { clients: new Map(), queue: Promise.resolve(), history: [] };
 
 const shortName = (email) => email.split('@')[0]; // never show full emails to other players
 const send = (ws, obj) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(obj));
@@ -57,10 +60,13 @@ export function attachChat(server) {
 }
 
 function onConnect(ws, user) {
-  // Check this first so a second tab gets the accurate message even when the room is full.
-  if ([...room.clients.values()].some((u) => u.id === user.id)) {
-    send(ws, { type: 'error', error: 'You are already in this room.' });
-    return ws.close(4002, 'already joined');
+  // The same account joining again (a second tab, or a page reload whose old socket
+  // has not closed yet) takes over the seat instead of being refused.
+  for (const [old, u] of room.clients) {
+    if (u.id !== user.id) continue;
+    room.clients.delete(old);
+    send(old, { type: 'error', error: 'You joined from another tab or window.' });
+    old.close(4003, 'replaced');
   }
   if (room.clients.size >= MAX_USERS) {
     send(ws, { type: 'error', error: 'The room is full (4 players max).' });
@@ -70,6 +76,7 @@ function onConnect(ws, user) {
   room.clients.set(ws, user);
   ws.isAlive = true;
   ws.on('pong', () => (ws.isAlive = true));
+  send(ws, { type: 'history', messages: room.history });
   broadcastPresence();
 
   let lastSent = 0;
@@ -99,6 +106,8 @@ function onConnect(ws, user) {
           decision: r.decision,
           at: Date.now(),
         };
+        room.history.push(base);
+        if (room.history.length > HISTORY_SIZE) room.history.shift();
         for (const [client, u] of room.clients) {
           // Only the sender gets scores, the case number, usage and warnings.
           send(

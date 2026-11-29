@@ -46,6 +46,7 @@ async function api(method, path, body) {
 
 function showLoggedOut() {
   me = null;
+  sessionStorage.removeItem('inRoom');
   if (typeof socket !== 'undefined' && socket) socket.close();
   if (page !== 'login') location.replace('index.html');
   if ($('auth')) $('auth').hidden = false;
@@ -83,6 +84,8 @@ function showLoggedIn(user) {
   if ($('nameResult')) $('nameResult').textContent = '';
   if ($('nameText')) $('nameText').value = '';
   if ($('chatText')) $('chatText').value = '';
+
+  if ($('roomJoin') && sessionStorage.getItem(IN_ROOM)) joinRoom();
 
   if (page === 'player') {
     if ($('reviewTitle')) {
@@ -172,6 +175,33 @@ function addRoomMessage(m) {
   item.scrollIntoView({ block: 'nearest' });
 }
 
+// Remembered per tab, so coming back to this page rejoins the room you were in.
+const IN_ROOM = 'inRoom';
+
+function joinRoom() {
+  if (socket) return;
+  const ws = new WebSocket(WS_URL); // the auth cookie is sent automatically
+  socket = ws;
+  ws.onopen = () => {
+    $('roomLog').replaceChildren();
+    sessionStorage.setItem(IN_ROOM, '1');
+    setRoomUi(true);
+    setStatus('');
+  };
+  ws.onclose = (event) => {
+    if (socket === ws) socket = null;
+    if (event.code === 4003 || event.code === 4001) sessionStorage.removeItem(IN_ROOM); // replaced or room full
+    setRoomUi(false);
+  };
+  ws.onmessage = (event) => {
+    const m = JSON.parse(event.data);
+    if (m.type === 'history') m.messages.forEach(addRoomMessage);
+    else if (m.type === 'chat') addRoomMessage(m);
+    else if (m.type === 'presence') $('roomMembers').textContent = STR.members(m.members.map((x) => x.name), m.max);
+    else if (m.type === 'error') setStatus(m.error, true);
+  };
+}
+
 if ($('roomJoin')) {
   $('roomTitle').textContent = STR.roomTitle;
   $('roomJoin').textContent = STR.join;
@@ -180,26 +210,12 @@ if ($('roomJoin')) {
   $('roomText').placeholder = STR.roomPlaceholder;
   setRoomUi(false);
 
-  $('roomJoin').addEventListener('click', () => {
-    socket = new WebSocket(WS_URL); // the auth cookie is sent automatically
-    socket.onopen = () => {
-      $('roomLog').replaceChildren();
-      setRoomUi(true);
-      setStatus('');
-    };
-    socket.onclose = () => {
-      socket = null;
-      setRoomUi(false);
-    };
-    socket.onmessage = (event) => {
-      const m = JSON.parse(event.data);
-      if (m.type === 'chat') addRoomMessage(m);
-      else if (m.type === 'presence') $('roomMembers').textContent = STR.members(m.members.map((x) => x.name), m.max);
-      else if (m.type === 'error') setStatus(m.error, true);
-    };
-  });
+  $('roomJoin').addEventListener('click', joinRoom);
 
-  $('roomLeave').addEventListener('click', () => socket && socket.close());
+  $('roomLeave').addEventListener('click', () => {
+    sessionStorage.removeItem(IN_ROOM); // leaving on purpose: do not rejoin on the next visit
+    if (socket) socket.close();
+  });
 
   $('roomForm').addEventListener('submit', (event) => {
     event.preventDefault();
