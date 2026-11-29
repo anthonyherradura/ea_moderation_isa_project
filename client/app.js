@@ -4,6 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const page = document.body.dataset.page;
 let me = null;
+let socket = null;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -150,7 +151,6 @@ if ($('chatForm')) {
 
 // ---- Chat room (WebSocket) -------------------------------------------------
 
-var socket = null;
 const WS_URL = API.replace(/^http/, 'ws').replace(/\/api\/v1$/, '') + '/ws/chat';
 
 function setRoomUi(joined) {
