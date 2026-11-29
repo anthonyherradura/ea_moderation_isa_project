@@ -52,7 +52,7 @@ export async function moderate(user, kind, text, source = 'direct') {
 
   const warnings = [];
   if (aiDecision === 'fallback') warnings.push(MSG.inferenceDown);
-  if (apiCalls > config.freeCalls) warnings.push(MSG.overFreeLimit(config.freeCalls));
+  if (apiCalls >= config.freeCalls) warnings.push(MSG.overFreeLimit(config.freeCalls));
 
   return {
     decision,

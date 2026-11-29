@@ -14,6 +14,8 @@ const STR = {
   registered: 'Account created. You can log in now.',
   privacy: 'Prototype with test data only. Message text is stored only when it needs human review.',
   usage: (used, free) => `API calls: ${used} / ${free} free`,
+  overFreeLimit: (free) =>
+    `You have used all ${free} free API calls. Your service will continue, but your free allowance has been exhausted.`,
   chatTitle: 'Chat tester',
   chatPlaceholder: 'Type a chat message…',
   send: 'Send',

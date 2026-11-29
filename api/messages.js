@@ -12,6 +12,7 @@ export const MSG = {
   deleted: 'Case deleted.',
   tooManyRequests: 'Too many requests. Try again in a minute.',
   serverError: 'Something went wrong.',
-  overFreeLimit: (limit) => `You have used all ${limit} free API calls.`,
+  overFreeLimit: (limit) =>
+    `You have used all ${limit} free API calls. Your service will continue, but your free allowance has been exhausted.`,
   inferenceDown: 'The AI model is unavailable, so this was sent to a human moderator.',
 };

@@ -29,6 +29,9 @@ async function api(method, path, body) {
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
+    // Every counted request (even a rejected one) reports the new total in this header.
+    const used = res.headers.get('X-Api-Calls');
+    if (used !== null && me) showUsage(Number(used), me.freeCalls);
     const data = await res.json();
     if (!res.ok) {
       if (res.status === 401 && me) showLoggedOut();
@@ -56,9 +59,17 @@ function showLoggedOut() {
 }
 
 function showUsage(used, free) {
-  if (!$('usage')) return;
-  $('usage').textContent = STR.usage(used, free);
-  $('usage').className = used > free ? 'error' : '';
+  const exhausted = used >= free;
+  if ($('usage')) {
+    $('usage').textContent = STR.usage(used, free);
+    $('usage').className = exhausted ? 'error' : '';
+  }
+  const warning = $('quotaWarning');
+  if (warning) {
+    // Set the text only when it changes, so screen readers announce it once.
+    if (exhausted && warning.textContent !== STR.overFreeLimit(free)) warning.textContent = STR.overFreeLimit(free);
+    warning.hidden = !exhausted;
+  }
 }
 
 function showLoggedIn(user) {

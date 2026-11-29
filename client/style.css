@@ -21,6 +21,10 @@ section { background: var(--panel); border: 1px solid var(--line); border-radius
 #navigation a:hover { background: var(--accent); color: #fff; }
 #navigation a[aria-disabled="true"] { cursor: default; }
 #status { max-width: 860px; margin: 12px auto 0; padding: 0 16px; min-height: 1.5em; color: var(--muted); }
+/* Lines up with main's content (860px minus its 16px padding on each side). */
+#quotaWarning { max-width: 828px; margin: 12px auto 0; padding: 10px 14px; background: var(--panel);
+  border: 1px solid var(--warn); border-left-width: 4px; border-radius: 6px; }
+@media (max-width: 860px) { #quotaWarning { margin: 12px 16px 0; } }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .spread { justify-content: space-between; }
 .row input { flex: 1; min-width: 160px; }
