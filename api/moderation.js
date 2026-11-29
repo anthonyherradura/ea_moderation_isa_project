@@ -15,7 +15,7 @@ const mask = (text) => text.replace(/\S/g, '*');
 
 /** Scores one piece of text and applies OUR thresholds. The model only advises:
  *  the worst it can do by itself is mask a message, and that can be overturned. */
-async function moderate(user, kind, text) {
+export async function moderate(user, kind, text, source = 'direct') {
   await run('UPDATE users SET api_calls = api_calls + 1 WHERE id = ?', [user.id]);
   const apiCalls = user.api_calls + 1;
 
@@ -43,9 +43,9 @@ async function moderate(user, kind, text) {
   let caseId = null;
   if (decision !== 'allowed') {
     ({ insertId: caseId } = await run(
-      `INSERT INTO review_cases (message_id, user_id, kind, text, ai_decision, top_label, top_score)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [messageId, user.id, kind, text, aiDecision, topLabel, topScore]
+      `INSERT INTO review_cases (message_id, user_id, kind, source, text, ai_decision, top_label, top_score)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [messageId, user.id, kind, source, text, aiDecision, topLabel, topScore]
     ));
   }
 
@@ -90,6 +90,7 @@ const caseJson = (c) => ({
   userId: c.user_id,
   userEmail: c.user_email,
   kind: c.kind,
+  source: c.source,
   text: c.text,
   aiDecision: c.ai_decision,
   topLabel: c.top_label,

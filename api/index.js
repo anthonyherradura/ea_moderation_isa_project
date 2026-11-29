@@ -8,6 +8,7 @@ import { all, initDb, run } from './db.js';
 import { MSG } from './messages.js';
 import { authRouter, requireAuth, requireRole } from './auth.js';
 import { moderationRouter } from './moderation.js';
+import { attachChat } from './chat.js';
 
 const app = express();
 app.set('trust proxy', config.trustProxy);
@@ -56,6 +57,7 @@ app.use((err, req, res, next) => {
 });
 
 await initDb();
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`API on port ${config.port} /api/v1  (model at ${config.inferenceUrl})`);
 });
+attachChat(server);

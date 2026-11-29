@@ -77,6 +77,18 @@ const SCHEMA = [
 /** Creates the tables if needed and the seed admin/moderator accounts. */
 export async function initDb() {
   for (const statement of SCHEMA) await pool.query(statement);
+  // Added later: where a review case came from. CREATE TABLE IF NOT EXISTS does not
+  // alter an existing table, so add the column if the database predates it.
+  const hasSource = await one(
+    `SELECT 1 AS ok FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND table_name = 'review_cases' AND column_name = 'source'`
+  );
+  if (!hasSource) {
+    await pool.query(
+      `ALTER TABLE review_cases
+       ADD COLUMN source ENUM('direct', 'chat_room') NOT NULL DEFAULT 'direct' AFTER kind`
+    );
+  }
   for (const seed of config.seeds) {
     if (!seed.email || !seed.password) continue;
     if (await one('SELECT id FROM users WHERE email = ?', [seed.email])) continue;
