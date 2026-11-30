@@ -56,6 +56,7 @@ const STR = {
   networkError: 'Could not reach the API server.',
   decision: { allowed: 'allowed', review: 'sent to review', masked: 'masked' },
   aiDecision: { review: 'AI unsure', masked: 'AI masked', fallback: 'AI unavailable' },
+  contextScore: (value) => `contextual violation ${(value * 100).toFixed(0)}%`,
   score: (label, value) => `${label} ${(value * 100).toFixed(0)}%`,
   caseHeader: (c) => `#${c.id} · ${c.kind} · ${c.userEmail}`,
 };

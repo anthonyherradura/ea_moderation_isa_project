@@ -99,7 +99,14 @@ function onConnect(ws, user) {
     room.queue = room.queue.then(async () => {
       try {
         await addApiCall(user); // one API call per chat message, like POST /messages/score
-        const r = await moderate(user, 'message', text, 'chat_room');
+        const history = config.contextMode === 'off' ? [] : room.history
+          .filter((message) => message.decision !== 'masked' && message.at <= now && now - message.at <= 30_000)
+          .slice(-3)
+          .map((message) => ({
+            speaker: message.userId === user.id ? 'self' : 'other',
+            text: message.text,
+          }));
+        const r = await moderate(user, 'message', text, 'chat_room', history);
         const base = {
           type: 'chat',
           userId: user.id,

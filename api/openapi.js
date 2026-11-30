@@ -126,6 +126,7 @@ export const openapi = {
             displayText: EX.message,
             topLabel: 'toxic',
             topScore: 0.0012,
+            contextScore: null,
             scores: { toxic: 0.0012, severe_toxic: 0.0001, obscene: 0.0002, threat: 0.0001, insult: 0.0002, identity_hate: 0.0001 },
             caseId: null,
             usage: { apiCalls: 4, freeCalls: config.freeCalls },
@@ -306,7 +307,19 @@ export const openapi = {
       ScoreBody: {
         type: 'object',
         required: ['text'],
-        properties: { text: { type: 'string', minLength: 1, maxLength: 500 } },
+        properties: {
+          text: { type: 'string', minLength: 1, maxLength: 500 },
+          history: {
+            type: 'array', maxItems: 3, description: F.history,
+            items: {
+              type: 'object', required: ['speaker', 'text'],
+              properties: {
+                speaker: { type: 'string', enum: ['self', 'other'] },
+                text: { type: 'string', minLength: 1, maxLength: 500 },
+              },
+            },
+          },
+        },
       },
       UsernameBody: {
         type: 'object',
@@ -335,6 +348,7 @@ export const openapi = {
           topLabel: { type: 'string', enum: LABELS, nullable: true },
           topScore: { type: 'number', nullable: true },
           scores: ref('Scores'),
+          contextScore: { type: 'number', minimum: 0, maximum: 1, nullable: true, description: F.contextScore },
           caseId: { type: 'integer', nullable: true, description: F.createdCaseId },
           usage: ref('Usage'),
           warnings: { type: 'array', items: { type: 'string' }, description: F.warnings },
@@ -348,6 +362,7 @@ export const openapi = {
           topLabel: { type: 'string', enum: LABELS, nullable: true },
           topScore: { type: 'number', nullable: true },
           scores: ref('Scores'),
+          contextScore: { type: 'number', minimum: 0, maximum: 1, nullable: true, description: F.contextScore },
           caseId: { type: 'integer', nullable: true },
           usage: ref('Usage'),
           warnings: { type: 'array', items: { type: 'string' } },

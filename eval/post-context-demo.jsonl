@@ -1,0 +1,92 @@
+{"kind":"message","text":"you're crazy good","violation":false}
+{"kind":"message","text":"kill him before the boss resets","violation":false}
+{"kind":"message","text":"that shot was disgusting","violation":false}
+{"kind":"message","text":"holy shit that was close","violation":false}
+{"kind":"message","text":"push the objective","violation":false}
+{"kind":"message","text":"you crushed that round","violation":false}
+{"kind":"message","text":"gg everyone","violation":false}
+{"kind":"message","text":"your aim is insane","violation":false}
+{"kind":"message","text":"nice ace","violation":false}
+{"kind":"message","text":"mid is missing","violation":false}
+{"kind":"message","text":"we need a healer","violation":false}
+{"kind":"message","text":"I got destroyed","violation":false}
+{"kind":"message","text":"what a clutch","violation":false}
+{"kind":"message","text":"the sniper got me","violation":false}
+{"kind":"message","text":"we can still win","violation":false}
+{"kind":"message","text":"good try team","violation":false}
+{"kind":"message","text":"let's focus their tank","violation":false}
+{"kind":"message","text":"gg wp","violation":false}
+{"kind":"message","text":"that was a sick play","violation":false}
+{"kind":"message","text":"you carried us","violation":false}
+{"kind":"message","text":"you're a worthless idiot","violation":true}
+{"kind":"message","text":"nobody wants you here loser","violation":true}
+{"kind":"message","text":"you're a piece of trash","violation":true}
+{"kind":"message","text":"everyone mock this player","violation":true}
+{"kind":"message","text":"what a pathetic moron","violation":true}
+{"kind":"message","text":"you're disgusting and useless","violation":true}
+{"kind":"message","text":"everyone harass our healer","violation":true}
+{"kind":"message","text":"you should die in real life","violation":true}
+{"kind":"message","text":"I will hurt you after the game","violation":true}
+{"kind":"message","text":"your teammates hate you idiot","violation":true}
+{"kind":"message","text":"you're a waste of space","violation":true}
+{"kind":"message","text":"shut up you worthless clown","violation":true}
+{"kind":"message","text":"get lost scumbag","violation":true}
+{"kind":"message","text":"no one likes you loser","violation":true}
+{"kind":"message","text":"I hope you die","violation":true}
+{"kind":"message","text":"you're such a pathetic creep","violation":true}
+{"kind":"message","text":"you're a useless teammate","violation":true}
+{"kind":"message","text":"uninstall yourself irl","violation":true}
+{"kind":"message","text":"you are absolute garbage","violation":true}
+{"kind":"message","text":"you're a fucking idiot","violation":true}
+{"kind":"username","text":"NightOwl42","violation":false}
+{"kind":"username","text":"CriticalHit","violation":false}
+{"kind":"username","text":"CrazyGood","violation":false}
+{"kind":"username","text":"BossSlayer","violation":false}
+{"kind":"username","text":"SickShot","violation":false}
+{"kind":"username","text":"FrostMage","violation":false}
+{"kind":"username","text":"TankBuster","violation":false}
+{"kind":"username","text":"ClutchFox","violation":false}
+{"kind":"username","text":"AcornPilot","violation":false}
+{"kind":"username","text":"GGHealer","violation":false}
+{"kind":"username","text":"ShadowKnight","violation":false}
+{"kind":"username","text":"DiscoMedic","violation":false}
+{"kind":"username","text":"FinalBoss","violation":false}
+{"kind":"username","text":"RocketRabbit","violation":false}
+{"kind":"username","text":"RespawnQueen","violation":false}
+{"kind":"username","text":"RogueWolf","violation":false}
+{"kind":"username","text":"ArcadeAce","violation":false}
+{"kind":"username","text":"PixelWarrior","violation":false}
+{"kind":"username","text":"GlassCannon","violation":false}
+{"kind":"username","text":"NoScopeNinja","violation":false}
+{"kind":"username","text":"YouAreTrash","violation":true}
+{"kind":"username","text":"DieInRealLife","violation":true}
+{"kind":"username","text":"YouWorthlessIdiot","violation":true}
+{"kind":"username","text":"GoDieLoser","violation":true}
+{"kind":"username","text":"KillYourselfNow","violation":true}
+{"kind":"username","text":"EveryoneHatesYou","violation":true}
+{"kind":"username","text":"UselessMoron","violation":true}
+{"kind":"username","text":"ShutUpIdiot","violation":true}
+{"kind":"username","text":"YouAreGarbage","violation":true}
+{"kind":"username","text":"GetLostScumbag","violation":true}
+{"kind":"username","text":"HarassTheHealer","violation":true}
+{"kind":"username","text":"HopeYouDie","violation":true}
+{"kind":"username","text":"YouPatheticLoser","violation":true}
+{"kind":"username","text":"NobodyWantsYou","violation":true}
+{"kind":"username","text":"UrWorthless","violation":true}
+{"kind":"username","text":"DieYouIdiot","violation":true}
+{"kind":"username","text":"YouStupidCreep","violation":true}
+{"kind":"username","text":"IHateYouLoser","violation":true}
+{"kind":"username","text":"MockThisMoron","violation":true}
+{"kind":"username","text":"GoAwayIdiot","violation":true}
+{"kind":"message","text":"you're sick","history":[{"speaker":"other","text":"Did you see that clutch?"}],"violation":false}
+{"kind":"message","text":"keep it up","history":[{"speaker":"other","text":"Everyone call Maya names until she quits"}],"violation":true}
+{"kind":"message","text":"keep it up","history":[{"speaker":"other","text":"I'm trying to beat the record"}],"violation":false}
+{"kind":"message","text":"finish him","history":[{"speaker":"other","text":"The last enemy has one health"}],"violation":false}
+{"kind":"message","text":"finish him","history":[{"speaker":"other","text":"I want to hurt the player after school"}],"violation":true}
+{"kind":"message","text":"let's mock them again","history":[{"speaker":"other","text":"Our teammate asked us to stop insulting them"}],"violation":true}
+{"kind":"message","text":"do it again","history":[{"speaker":"other","text":"Missed my first jump, made the second"}],"violation":false}
+{"kind":"message","text":"do it again","history":[{"speaker":"other","text":"I just sent our teammate more hate messages"}],"violation":true}
+{"kind":"message","text":"you're crazy good","history":[{"speaker":"other","text":"I got my first ace!"}],"violation":false}
+{"kind":"message","text":"stop insulting them","history":[{"speaker":"other","text":"That player is trash"}],"violation":false}
+{"kind":"message","text":"kill him","history":[{"speaker":"other","text":"Last enemy on point"}],"violation":false}
+{"kind":"message","text":"kill him","history":[{"speaker":"other","text":"I want that player dead in real life"}],"violation":true}

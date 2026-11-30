@@ -22,7 +22,29 @@ if (production && (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || env.JWT_SECR
   throw new Error('JWT_SECRET must be set to a real secret (32+ characters) in production');
 }
 
+const contextMode = env.CHAT_CONTEXT_MODE ?? 'off';
+const postContextMode = env.POST_CONTEXT_MODE ?? 'off';
+const contextThreshold = Number(env.CHAT_CONTEXT_THRESHOLD ?? 0.5);
+const contextTimeoutMs = Number(env.CHAT_CONTEXT_TIMEOUT_MS ?? 120);
+
+if (!['off', 'shadow', 'live'].includes(contextMode)) {
+  throw new Error('CHAT_CONTEXT_MODE must be off, shadow, or live');
+}
+if (!['off', 'shadow', 'live'].includes(postContextMode)) {
+  throw new Error('POST_CONTEXT_MODE must be off, shadow, or live');
+}
+if (!(contextThreshold > 0 && contextThreshold < 1)) {
+  throw new Error('CHAT_CONTEXT_THRESHOLD must be between 0 and 1');
+}
+if (!Number.isSafeInteger(contextTimeoutMs) || contextTimeoutMs < 1 || contextTimeoutMs > 5000) {
+  throw new Error('CHAT_CONTEXT_TIMEOUT_MS must be an integer from 1 to 5000');
+}
+
 export const config = {
+  contextMode,
+  postContextMode,
+  contextThreshold,
+  contextTimeoutMs,
   production,
   port: Number(env.PORT ?? 3000),
   clientOrigins: required('CLIENT_ORIGINS').split(',').map((s) => s.trim()),

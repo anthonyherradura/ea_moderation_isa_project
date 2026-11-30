@@ -43,7 +43,7 @@ responses include the warning "${warning}"
 
 **Chat room.** Players can also chat over a WebSocket at \`/ws/chat\`. OpenAPI does not
 describe WebSockets, so it is not listed here. Each chat message goes through the same
-scoring as \`POST /messages/score\` and counts as one API call.
+baseline scoring as \`POST /messages/score\` and counts as one API call.
 
 Every endpoint is rate-limited to 120 requests per minute per IP address.`,
   thisServer: 'This server',
@@ -82,12 +82,14 @@ Every endpoint is rate-limited to 120 requests per minute per IP address.`,
 - **review**: the highest score is at least ${reviewThreshold}. A review case is created for a moderator.
 - **allowed**: otherwise.
 
-If the model is unavailable the message goes to review with a warning, and \`scores\` is null.`,
+In live POST mode the second classifier scores the original message and optional history. It selects allowed or review for unmasked messages. If it times out, the baseline decision applies.
+
+If the baseline model is unavailable the message goes to review with a warning, and \`scores\` is null.`,
     ok: 'The decision',
   },
   username: {
     summary: 'Check a username',
-    description: 'Same scoring as `/messages/score`. `acceptable` is true only when the decision is `allowed`.',
+    description: 'Scores the name with toxic-bert. In live POST mode a username-trained classifier also scores it under the naming policy. `acceptable` is true only when the final decision is `allowed`.',
     ok: 'The decision',
   },
   listReviews: {
@@ -133,7 +135,9 @@ If the model is unavailable the message goes to review with a warning, and \`sco
     validationDetails: 'Which fields failed validation',
     apiCalls: 'Counted API calls so far',
     freeCalls: 'Free calls per account',
-    scores: 'Model probability per label (0 to 1). Null when the model was unavailable.',
+    history: 'Optional prior turns, oldest first. Speaker is relative to the author of the target message.',
+    contextScore: 'Second-stage policy violation score. Null when no live contextual score was obtained.',
+    scores: 'Baseline toxic-bert probability per label (0 to 1). Null when the model was unavailable.',
     usageApiCalls: 'Counted API calls, including this one',
     displayText: 'The text to show: every character is `*` when masked',
     createdCaseId: 'Review case created (null when allowed)',

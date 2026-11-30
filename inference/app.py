@@ -8,9 +8,11 @@ demo); otherwise the model is downloaded from Hugging Face on first start.
 import os
 
 import torch
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from transformers import pipeline
+from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
+
+from chat_context import ContextInput, encode_context
 
 MODEL = os.environ.get("MODEL_DIR", "unitary/toxic-bert")
 
@@ -24,6 +26,15 @@ torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "2")))
 # label gets its own sigmoid score (they do not sum to 1).
 classifier = pipeline("text-classification", model=MODEL, top_k=None, function_to_apply="sigmoid")
 classifier(["warm-up"])  # the first call is slow; do it before taking traffic
+
+CONTEXT_MODEL = os.environ.get("CONTEXT_MODEL_DIR")
+if CONTEXT_MODEL:
+    context_tokenizer = AutoTokenizer.from_pretrained(CONTEXT_MODEL, local_files_only=True)
+    context_classifier = AutoModelForSequenceClassification.from_pretrained(
+        CONTEXT_MODEL, local_files_only=True,
+    ).eval()
+    if context_classifier.config.id2label != {0: "allowed", 1: "violation"}:
+        raise ValueError("CONTEXT_MODEL_DIR must contain the trained moderation checkpoint")
 
 app = FastAPI(title="toxic-bert inference")
 
@@ -41,3 +52,21 @@ def health():
 def predict(body: PredictIn):
     results = classifier([body.text], truncation=True)[0]
     return {"scores": {r["label"]: float(r["score"]) for r in results}}
+
+
+@app.post("/predict/context")
+def predict_context(body: ContextInput):
+    if not CONTEXT_MODEL:
+        raise HTTPException(status_code=503, detail="Context model is disabled")
+    # Older checkpoints only trained on chat messages.
+    supported = getattr(context_classifier.config, "moderation_input_kinds", ["message"])
+    if body.kind not in supported:
+        raise HTTPException(status_code=503, detail=f"Context model does not support {body.kind}")
+    try:
+        encoded = encode_context(context_tokenizer, body)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+    inputs = {key: torch.tensor([value]) for key, value in encoded.items()}
+    with torch.inference_mode():
+        score = context_classifier(**inputs).logits.softmax(dim=-1)[0, 1].item()
+    return {"kind": body.kind, "score": score}

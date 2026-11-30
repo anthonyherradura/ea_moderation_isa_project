@@ -1,0 +1,190 @@
+// From the project root: node scripts/context-post-test.mjs
+// Exercise the real HTTP validators, auth and moderation routes with isolated database and model calls.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
+import mysql from 'mysql2/promise';
+
+test('moderation POST endpoints', async (t) => {
+  process.env.JWT_SECRET = 'local-context-regression-test-secret';
+  let writes = [];
+  t.mock.method(mysql, 'createPool', () => ({
+    async execute(sql) {
+      if (sql.startsWith('SELECT id, email, role, api_calls FROM users')) {
+        return [[{ id: 1, role: 'user', api_calls: 0 }]];
+      }
+      assert.match(sql.trimStart(), /^(UPDATE users |INSERT INTO (messages|review_cases) )/);
+      writes.push(sql);
+      return [{ insertId: writes.length, affectedRows: 1 }];
+    },
+  }));
+
+  const { config } = await import('../api/config.js');
+  const { moderate, moderationRouter } = await import('../api/moderation.js');
+  const app = express().use(express.json(), cookieParser()).use('/api/v1', moderationRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
+  const send = globalThis.fetch;
+  const headers = {
+    'content-type': 'application/json',
+    cookie: 'token=' + jwt.sign({ sub: 1 }, process.env.JWT_SECRET),
+  };
+  async function post(route, input) {
+    const response = await send(base + route, { method: 'POST', headers, body: JSON.stringify(input) });
+    return { status: response.status, result: await response.json() };
+  }
+
+  const initialScores = { toxic: 0.08, severe_toxic: 0.01, obscene: 0.02, insult: 0.01, threat: 0.01, identity_hate: 0.01 };
+  let scores;
+  let contextResponse;
+  let calls;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    const input = JSON.parse(options.body);
+    calls.push({ path, input });
+    if (path === '/predict') return Response.json({ scores });
+    assert.equal(path, '/predict/context');
+    return contextResponse(input);
+  });
+
+  t.beforeEach(() => {
+    writes = [];
+    calls = [];
+    scores = { ...initialScores };
+    config.reviewThreshold = 0.5;
+    config.contextThreshold = 0.5;
+    config.postContextMode = 'live';
+    config.contextMode = 'off';
+    contextResponse = ({ kind }) => Response.json({ kind, score: 0.91 });
+  });
+
+  await t.test('a standalone message can be referred to review despite a low baseline score', async () => {
+    const { status, result } = await post('/messages/score', { text: 'great play' });
+    assert.equal(status, 200);
+    assert.deepEqual(calls.map(({ path }) => path), ['/predict', '/predict/context']);
+    assert.deepEqual(calls[1].input, { text: 'great play', history: [], kind: 'message' });
+    assert.deepEqual(result.scores, scores);
+    assert.equal(result.topScore, scores.toxic);
+    assert.equal(result.contextScore, 0.91);
+    assert.equal(result.decision, 'review');
+    assert.equal(result.displayText, 'great play');
+    assert.ok(result.caseId > 0);
+    assert.equal(result.usage.apiCalls, 1);
+    assert.equal(writes.filter((sql) => sql.startsWith('UPDATE users SET api_calls')).length, 1);
+  });
+
+  await t.test('message history is optional and reaches its classifier in order', async () => {
+    const history = [
+      { speaker: 'self', text: 'first time on this map' },
+      { speaker: 'other', text: 'did you see that shot?' },
+    ];
+    scores.toxic = 0.83;
+    contextResponse = () => Response.json({ kind: 'message', score: 0.06 });
+    const { result } = await post('/messages/score', { text: "you're crazy good", history });
+    assert.deepEqual(calls[1].input.history, history);
+    assert.equal(result.decision, 'allowed');
+    assert.equal(result.caseId, null);
+    assert.equal(result.contextScore, 0.06);
+    assert.equal(result.topScore, 0.83);
+  });
+
+  await t.test('the username route selects the username classifier and derives acceptability', async () => {
+    const { status, result } = await post('/usernames/check', {
+      username: 'CrazyGood',
+      history: [{ speaker: 'other', text: 'a caller cannot turn this into a chat request' }],
+      kind: 'message',
+    });
+    assert.equal(status, 200);
+    assert.deepEqual(calls[1].input, { text: 'CrazyGood', history: [], kind: 'username' });
+    assert.equal(result.acceptable, false);
+    assert.equal(result.contextScore, 0.91);
+    assert.equal(result.decision, 'review');
+    assert.ok(!('displayText' in result));
+
+    scores.toxic = 0.96;
+    contextResponse = () => Response.json({ kind: 'username', score: 0.01 });
+    const allowed = await post('/usernames/check', { username: 'CrazyGood' });
+    assert.equal(allowed.result.acceptable, true);
+    assert.equal(allowed.result.contextScore, 0.01);
+    assert.deepEqual(allowed.result.scores, scores);
+  });
+
+  await t.test('a low second-stage score preserves a baseline mask', async () => {
+    scores.threat = 0.97;
+    contextResponse = () => Response.json({ kind: 'username', score: 0.03 });
+    const { result } = await post('/usernames/check', { username: 'PlayerAlias' });
+    assert.equal(result.contextScore, 0.03);
+    assert.equal(result.decision, 'masked');
+    assert.equal(result.acceptable, false);
+  });
+
+  await t.test('unavailable, wrong-kind and invalid contextual results fall back to the baseline', async () => {
+    scores.toxic = 0.61;
+    for (const response of [
+      () => Response.json({}, { status: 503 }),
+      () => Response.json({ kind: 'message', score: 0.01 }),
+      () => Response.json({ score: 0.01 }),
+      () => Response.json({ kind: 'username', score: 1.5 }),
+    ]) {
+      contextResponse = response;
+      const { status, result } = await post('/usernames/check', { username: 'PlayerAlias' });
+      assert.equal(status, 200);
+      assert.equal(result.decision, 'review');
+      assert.equal(result.acceptable, false);
+      assert.equal(result.contextScore, null);
+      assert.deepEqual(result.scores, scores);
+    }
+  });
+
+  await t.test('the public route rejects malformed histories before either model runs', async () => {
+    const turn = { speaker: 'self', text: 'one turn' };
+    for (const history of [
+      {}, Array(4).fill(turn), [{ ...turn, speaker: 'system' }],
+      [{ ...turn, text: '' }], [{ ...turn, text: 'x'.repeat(501) }],
+    ]) {
+      assert.equal((await post('/messages/score', { text: 'target', history })).status, 400);
+    }
+    assert.equal((await post('/usernames/check', { username: 'ab' })).status, 400);
+    assert.deepEqual(calls, []);
+  });
+
+  await t.test('POST mode can be disabled separately from room scoring', async () => {
+    config.postContextMode = 'off';
+    config.contextMode = 'live';
+    const { result } = await post('/messages/score', { text: 'hi' });
+    assert.deepEqual(calls.map(({ path }) => path), ['/predict']);
+    assert.equal(result.contextScore, null);
+    assert.equal(result.decision, 'allowed');
+  });
+
+  await t.test('room chat still uses its history and gray-zone gate in live mode', async () => {
+    config.contextMode = 'live';
+    config.postContextMode = 'off';
+    const user = { id: 1, api_calls: 1 };
+    const turn = { speaker: 'other', text: 'last turn' };
+    const scoreRoom = (history) => moderate(user, 'message', 'target', 'chat_room', history);
+    scores.toxic = 0.6;
+    assert.equal((await scoreRoom([])).contextScore, null);
+    scores.toxic = 0.99;
+    assert.equal((await scoreRoom([turn])).contextScore, null);
+    scores.toxic = 0.6;
+    assert.equal((await scoreRoom([turn])).contextScore, 0.91);
+    assert.deepEqual(calls.map(({ path }) => path), ['/predict', '/predict', '/predict', '/predict/context']);
+  });
+
+  await t.test('shadow scoring leaves the public decision and receipt on the baseline', async () => {
+    config.postContextMode = 'shadow';
+    const { result } = await post('/usernames/check', { username: 'PlayerAlias' });
+    assert.deepEqual(calls.map(({ path }) => path), ['/predict', '/predict/context']);
+    assert.equal(result.decision, 'allowed');
+    assert.equal(result.contextScore, null);
+    assert.equal(result.acceptable, true);
+  });
+});
+

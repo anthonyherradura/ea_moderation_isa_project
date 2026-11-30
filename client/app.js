@@ -143,6 +143,7 @@ if ($('logout')) {
 function scoreSummary(result) {
   const parts = [STR.decision[result.decision]];
   if (result.topLabel) parts.push(STR.score(result.topLabel, result.topScore));
+  if (result.contextScore != null) parts.push(STR.contextScore(result.contextScore));
   return parts.concat(result.warnings).join(' · ');
 }
 

@@ -98,6 +98,100 @@ review. Before scoring, a little gamer slang is rewritten for the model only
 ("goat" → "greatest of all time"; the model reads "ur the goat" as an insult);
 the message is stored and shown as typed.
 
+## Contextual scoring for messages and usernames
+
+The API runs `unitary/toxic-bert` first. A separately trained classifier can
+then score the same target for a policy violation. Both modes default to `off`.
+
+| Entry point | API setting | Inputs scored in live mode |
+| --- | --- | --- |
+| `POST /messages/score` | `POST_CONTEXT_MODE` | Every message. Send `{"text":"you're crazy good"}` alone or supply up to three earlier turns in `history`, oldest first. |
+| `POST /usernames/check` | `POST_CONTEXT_MODE` | Every username. Send `{"username":"ClutchMage"}`. The classifier uses the username and its input kind, without chat history. |
+| Room chat | `CHAT_CONTEXT_MODE` | Unmasked messages with history and a baseline top score in [0.4, 0.8). The server supplies up to three visible, unmasked turns from the previous 30 seconds. |
+
+For either POST, `scores`, `topLabel`, and `topScore` describe toxic-bert.
+`contextScore` is the second classifier's violation score from 0 to 1. It is
+`null` when the request has no live contextual result. A baseline mask always
+stands, even when the second classifier scores the target as benign. Other
+live decisions are `review` for scores at or above `CHAT_CONTEXT_THRESHOLD`
+(default 0.5) and `allowed` below it. A contextual failure or timeout uses the
+baseline decision. `CHAT_CONTEXT_TIMEOUT_MS` defaults to 120.
+
+### Run the two-model demo locally
+
+The local checkpoint at `inference/model/post-context-demo` was initialized from
+`unitary/toxic-bert` and trained for two epochs on 92 synthetic message and
+username examples in [eval/post-context-demo.jsonl](eval/post-context-demo.jsonl).
+It exercises both scoring paths. Production quality requires independent,
+adjudicated test data for each kind.
+
+On this Windows host, open PowerShell in the repository root. Start the real
+inference service with the cached baseline and the demo checkpoint.
+
+```powershell
+$env:CONTEXT_MODEL_DIR = (Resolve-Path './inference/model/post-context-demo').Path
+$env:HF_HUB_OFFLINE = '1'
+.\inference\.venv\Scripts\python.exe -m uvicorn app:app --app-dir inference --port 8000
+```
+
+In a second PowerShell session at the repository root, start the API and client.
+
+```powershell
+$env:POST_CONTEXT_MODE = 'live'
+npm run dev -- --no-mock
+```
+
+Log in at the local API's `/doc/` and try either POST. A numeric
+`contextScore` confirms that the second classifier scored that request.
+
+### Train and evaluate
+
+Prepare adjudicated JSONL containing the raw target in `text` and a boolean
+`violation`. The examples below show a direct message with optional history
+and a username. The history speaker is `self` for the target author and
+`other` for another player.
+
+```jsonl
+{"kind":"message","source":"direct","text":"you're crazy good","history":[{"speaker":"other","text":"did you see that shot?"}],"violation":false}
+{"kind":"username","text":"ClutchMage","violation":false}
+```
+
+To serve both kinds, include benign and violating examples **for each kind**.
+Include standalone messages as well as messages with history. Legacy checkpoints
+support messages only. For username scoring, train a checkpoint with labeled
+usernames. Keep matches and contrast pairs together within each split. Reserve
+separate calibration and later test sets at production prevalence. Train in the
+inference environment and save the candidate to a new directory.
+
+```bash
+python inference/train_context.py train.jsonl inference/model/context
+```
+
+Set `CONTEXT_MODEL_DIR` on the Python inference service to the local checkpoint
+and restart it. Supply that directory separately when using Docker. Set
+`POST_CONTEXT_MODE=shadow` on the API to sample POST requests in the background
+while returning baseline decisions. Use `live` to return contextual scores and
+apply the classifier. Set the room mode independently.
+
+For replay, point `INFERENCE_URL` at the service with the candidate loaded. Set
+`POST_CONTEXT_MODE=live` in the evaluation environment for direct rows and
+`CHAT_CONTEXT_MODE=live` for room rows. Use `"source":"direct"` for standalone
+message POST examples. A message with no `source` defaults to `chat_room` for
+compatibility. A username defaults to `direct`. Tune the threshold on calibration
+rows, then replay each held-out population separately.
+
+```bash
+node eval/context.mjs direct-messages-test.jsonl
+node eval/context.mjs usernames-test.jsonl
+node eval/context.mjs room-messages-test.jsonl
+```
+
+Compare recall and false interventions per 1,000 benign targets for each
+population, including severe violations. Check `contextScored` and
+`contextFallbacks` against `routed` to see how often the candidate actually
+ran. Reported decision metrics include fallbacks. The latency figure covers
+sequential scoring. Measure end-to-end p99 separately under burst load.
+
 ## Evaluation
 
 [eval/](eval/) scores the CONDA validation set (Dota 2 in-game chat, Weld et

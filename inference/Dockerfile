@@ -14,7 +14,7 @@ RUN pip install transformers==5.24.0 fastapi==0.165.0 uvicorn==0.54.0
 # Pinned model revision; only the files the PyTorch pipeline needs (~440 MB).
 RUN python -c "from huggingface_hub import snapshot_download; snapshot_download('unitary/toxic-bert', revision='4d6c22e74ba2fdd26bc4f7238f50766b045a0d94', local_dir='/app/model', allow_patterns=['config.json', 'model.safetensors', 'vocab.txt', 'tokenizer_config.json', 'special_tokens_map.json'])"
 
-COPY app.py .
+COPY app.py chat_context.py .
 
 ENV MODEL_DIR=/app/model HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 # Few threads: the container's CPU share is far smaller than the host's core count.

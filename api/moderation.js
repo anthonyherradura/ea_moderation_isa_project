@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { all, one, run } from './db.js';
 import { decide, normalizeForModel } from './decide.js';
 import { predict } from './inference.js';
+import { contextualDecision } from './chat-context.js';
 import { MSG } from './messages.js';
 import { requireAuth, countUsage, isModerator, validate } from './auth.js';
 
@@ -17,17 +18,19 @@ const mask = (text) => text.replace(/\S/g, '*');
 /** Scores one piece of text and applies OUR thresholds. The model only advises:
  *  the worst it can do by itself is mask a message, and that can be overturned.
  *  The caller has already counted the API call (countUsage, or chat.js). */
-export async function moderate(user, kind, text, source = 'direct') {
+export async function moderate(user, kind, text, source = 'direct', history = []) {
   const apiCalls = user.api_calls;
 
   let scores = null;
   let topLabel = null;
   let topScore = null;
+  let contextScore = null;
   let decision;
   let aiDecision;
   try {
     scores = await predict(normalizeForModel(text));
     ({ decision, topLabel, topScore } = decide(text, scores, config.reviewThreshold));
+    ({ decision, contextScore } = await contextualDecision({ source, kind, text, history, decision, topScore }));
     aiDecision = decision;
   } catch (err) {
     // Fallback: if the model is down, a human looks at it instead of the request failing.
@@ -60,6 +63,7 @@ export async function moderate(user, kind, text, source = 'direct') {
     topLabel,
     topScore,
     scores,
+    contextScore,
     caseId,
     usage: { apiCalls, freeCalls: config.freeCalls },
     warnings,
@@ -69,8 +73,17 @@ export async function moderate(user, kind, text, source = 'direct') {
 moderationRouter.post(
   '/messages/score',
   body('text').isString().trim().isLength({ min: 1, max: 500 }),
+  body('history').optional().custom((turns) =>
+    Array.isArray(turns) && turns.length <= 3 && turns.every((turn) =>
+      ['self', 'other'].includes(turn?.speaker) && typeof turn.text === 'string' &&
+      turn.text.trim().length > 0 && [...turn.text].length <= 500
+    )
+  ),
   validate,
-  async (req, res) => res.json(await moderate(req.user, 'message', req.body.text))
+  async (req, res) => {
+    const history = (req.body.history ?? []).map(({ speaker, text }) => ({ speaker, text: text.trim() }));
+    res.json(await moderate(req.user, 'message', req.body.text, 'direct', history));
+  }
 );
 
 moderationRouter.post(
