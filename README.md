@@ -75,7 +75,8 @@ The spec is [api/openapi.js](api/openapi.js). Log in with **Try it out** on
 
 **Usage counting:** every request to an endpoint above counts as one API call for
 the logged-in user, whatever the result. So does each chat-room message. Register,
-login, logout, the docs and CORS preflight requests are not counted. Each counted
+login, logout, `GET /users/me` (the session check each page load makes), the docs
+and CORS preflight requests are not counted. Each counted
 response has an `X-Api-Calls` header with the new total. Each account gets
 `FREE_CALLS` (20) free calls. Once they are used up, the API keeps working, AI
 responses carry a warning, and the client shows a warning banner on every page.

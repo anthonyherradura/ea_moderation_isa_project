@@ -45,7 +45,8 @@ export async function addApiCall(user) {
 
 /** Counts this request as one API call for the logged-in user. Goes right after
  *  requireAuth on every functional endpoint. Not counted: register, login, logout,
- *  the docs, and CORS preflights (cors() answers those before any route runs). */
+ *  GET /users/me (the session check every page load makes), the docs, and CORS
+ *  preflights (cors() answers those before any route runs). */
 export async function countUsage(req, res, next) {
   await addApiCall(req.user);
   // The new total, so the client can update its counter and free-limit warning after any call.
@@ -105,4 +106,5 @@ authRouter.post('/auth/logout', (req, res) => {
   res.clearCookie(COOKIE, clearOptions).json({ message: MSG.loggedOut });
 });
 
-authRouter.get('/users/me', requireAuth, countUsage, (req, res) => res.json(profile(req.user)));
+// Not counted: every page load calls this to restore the session, like login does.
+authRouter.get('/users/me', requireAuth, (req, res) => res.json(profile(req.user)));

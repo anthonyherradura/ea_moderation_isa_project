@@ -35,8 +35,9 @@ HttpOnly cookie named \`token\`, and the browser sends it with every other reque
 on this page. \`POST /auth/logout\` clears it.
 
 **Usage.** Every request to an endpoint marked with a lock counts as one API call
-for the logged-in user, whatever the result. Register, login, logout, these docs and
-CORS preflight (OPTIONS) requests are not counted. Every counted response has an
+for the logged-in user, whatever the result, except \`GET /users/me\` (the session
+check each page load makes). Register, login, logout, these docs and CORS preflight
+(OPTIONS) requests are not counted either. Every counted response has an
 \`X-Api-Calls\` header with the caller's new total. Each account gets
 ${freeCalls} free calls. Once they are used up the API keeps working, and AI
 responses include the warning "${warning}"
@@ -72,7 +73,7 @@ Every endpoint is rate-limited to 120 requests per minute per IP address.`,
   logout: { summary: 'Log out', description: 'Clears the `token` cookie.', ok: 'Logged out' },
   me: {
     summary: 'Current user',
-    description: 'Profile, role and API call count. The count includes this request.',
+    description: 'Profile, role and API call count. The client calls this on every page load to restore the session, so it is not counted as an API call.',
     ok: 'The logged-in user',
   },
   score: {
