@@ -50,7 +50,7 @@ test('moderation POST endpoints', async (t) => {
     calls.push({ path, input });
     if (path === '/predict') return Response.json({ scores });
     assert.equal(path, '/predict/context');
-    return contextResponse(input);
+    return contextResponse(input, options);
   });
 
   t.beforeEach(() => {
@@ -59,6 +59,7 @@ test('moderation POST endpoints', async (t) => {
     scores = { ...initialScores };
     config.reviewThreshold = 0.5;
     config.contextThreshold = 0.5;
+    config.contextTimeoutMs = 1000;
     config.postContextMode = 'live';
     config.contextMode = 'off';
     contextResponse = ({ kind }) => Response.json({ kind, score: 0.91 });
@@ -72,6 +73,7 @@ test('moderation POST endpoints', async (t) => {
     assert.deepEqual(result.scores, scores);
     assert.equal(result.topScore, scores.toxic);
     assert.equal(result.contextScore, 0.91);
+    assert.equal(result.contextSkipped, null);
     assert.equal(result.decision, 'review');
     assert.equal(result.displayText, 'great play');
     assert.ok(result.caseId > 0);
@@ -138,8 +140,19 @@ test('moderation POST endpoints', async (t) => {
       assert.equal(result.decision, 'review');
       assert.equal(result.acceptable, false);
       assert.equal(result.contextScore, null);
+      assert.equal(result.contextSkipped, 'error');
       assert.deepEqual(result.scores, scores);
     }
+  });
+
+  await t.test('a contextual timeout is reported separately from other failures', async () => {
+    config.contextTimeoutMs = 20;
+    contextResponse = (_input, { signal }) =>
+      new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    const { result } = await post('/messages/score', { text: 'great play' });
+    assert.equal(result.contextScore, null);
+    assert.equal(result.contextSkipped, 'timeout');
+    assert.equal(result.decision, 'allowed');
   });
 
   await t.test('the public route rejects malformed histories before either model runs', async () => {
@@ -160,22 +173,41 @@ test('moderation POST endpoints', async (t) => {
     const { result } = await post('/messages/score', { text: 'hi' });
     assert.deepEqual(calls.map(({ path }) => path), ['/predict']);
     assert.equal(result.contextScore, null);
+    assert.equal(result.contextSkipped, null);
     assert.equal(result.decision, 'allowed');
   });
 
-  await t.test('room chat still uses its history and gray-zone gate in live mode', async () => {
+  await t.test('room chat context-checks low and mid baseline scores that have history', async () => {
     config.contextMode = 'live';
     config.postContextMode = 'off';
     const user = { id: 1, api_calls: 1 };
     const turn = { speaker: 'other', text: 'last turn' };
     const scoreRoom = (history) => moderate(user, 'message', 'target', 'chat_room', history);
     scores.toxic = 0.6;
-    assert.equal((await scoreRoom([])).contextScore, null);
+    const alone = await scoreRoom([]);
+    assert.equal(alone.contextScore, null);
+    assert.equal(alone.contextSkipped, 'no_history');
     scores.toxic = 0.99;
-    assert.equal((await scoreRoom([turn])).contextScore, null);
+    const high = await scoreRoom([turn]);
+    assert.equal(high.contextScore, null);
+    assert.equal(high.contextSkipped, 'high_score');
     scores.toxic = 0.6;
-    assert.equal((await scoreRoom([turn])).contextScore, 0.91);
-    assert.deepEqual(calls.map(({ path }) => path), ['/predict', '/predict', '/predict', '/predict/context']);
+    const mid = await scoreRoom([turn]);
+    assert.equal(mid.contextScore, 0.91);
+    assert.equal(mid.contextSkipped, null);
+    // A message toxic-bert finds harmless can still be referred because of what came before.
+    scores.toxic = 0.08;
+    const low = await scoreRoom([turn]);
+    assert.equal(low.contextScore, 0.91);
+    assert.equal(low.decision, 'review');
+    assert.deepEqual(calls.at(-1).input, { kind: 'message', text: 'target', history: [turn] });
+    scores.threat = 0.97;
+    const masked = await scoreRoom([turn]);
+    assert.equal(masked.decision, 'masked');
+    assert.equal(masked.contextSkipped, 'masked');
+    assert.deepEqual(calls.map(({ path }) => path), [
+      '/predict', '/predict', '/predict', '/predict/context', '/predict', '/predict/context', '/predict',
+    ]);
   });
 
   await t.test('shadow scoring leaves the public decision and receipt on the baseline', async () => {
@@ -184,7 +216,13 @@ test('moderation POST endpoints', async (t) => {
     assert.deepEqual(calls.map(({ path }) => path), ['/predict', '/predict/context']);
     assert.equal(result.decision, 'allowed');
     assert.equal(result.contextScore, null);
+    assert.equal(result.contextSkipped, null);
     assert.equal(result.acceptable, true);
+
+    // Shadow mode never tells the sender why a room message was not checked.
+    config.contextMode = 'shadow';
+    const room = await moderate({ id: 1, api_calls: 1 }, 'message', 'target', 'chat_room', []);
+    assert.equal(room.contextSkipped, null);
   });
 });
 

@@ -127,6 +127,7 @@ export const openapi = {
             topLabel: 'toxic',
             topScore: 0.0012,
             contextScore: null,
+            contextSkipped: null,
             scores: { toxic: 0.0012, severe_toxic: 0.0001, obscene: 0.0002, threat: 0.0001, insult: 0.0002, identity_hate: 0.0001 },
             caseId: null,
             usage: { apiCalls: 4, freeCalls: config.freeCalls },
@@ -340,6 +341,12 @@ export const openapi = {
         },
       },
       Decision: { type: 'string', enum: ['allowed', 'review', 'masked'] },
+      ContextSkipped: {
+        type: 'string',
+        enum: ['no_history', 'masked', 'high_score', 'timeout', 'error'],
+        nullable: true,
+        description: F.contextSkipped,
+      },
       ScoreResult: {
         type: 'object',
         properties: {
@@ -349,6 +356,7 @@ export const openapi = {
           topScore: { type: 'number', nullable: true },
           scores: ref('Scores'),
           contextScore: { type: 'number', minimum: 0, maximum: 1, nullable: true, description: F.contextScore },
+          contextSkipped: ref('ContextSkipped'),
           caseId: { type: 'integer', nullable: true, description: F.createdCaseId },
           usage: ref('Usage'),
           warnings: { type: 'array', items: { type: 'string' }, description: F.warnings },
@@ -363,6 +371,7 @@ export const openapi = {
           topScore: { type: 'number', nullable: true },
           scores: ref('Scores'),
           contextScore: { type: 'number', minimum: 0, maximum: 1, nullable: true, description: F.contextScore },
+          contextSkipped: ref('ContextSkipped'),
           caseId: { type: 'integer', nullable: true },
           usage: ref('Usage'),
           warnings: { type: 'array', items: { type: 'string' } },

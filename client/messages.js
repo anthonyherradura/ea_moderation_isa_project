@@ -57,6 +57,13 @@ const STR = {
   decision: { allowed: 'allowed', review: 'sent to review', masked: 'masked' },
   aiDecision: { review: 'AI unsure', masked: 'AI masked', fallback: 'AI unavailable' },
   contextScore: (value) => `contextual violation ${(value * 100).toFixed(0)}%`,
+  contextSkipped: {
+    no_history: 'context not checked: no messages in the last 30 s',
+    masked: 'context not checked: masked',
+    high_score: 'context not checked: score already high',
+    timeout: 'context check timed out',
+    error: 'context check failed',
+  },
   score: (label, value) => `${label} ${(value * 100).toFixed(0)}%`,
   caseHeader: (c) => `#${c.id} · ${c.kind} · ${c.userEmail}`,
 };

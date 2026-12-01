@@ -144,6 +144,7 @@ function scoreSummary(result) {
   const parts = [STR.decision[result.decision]];
   if (result.topLabel) parts.push(STR.score(result.topLabel, result.topScore));
   if (result.contextScore != null) parts.push(STR.contextScore(result.contextScore));
+  else if (STR.contextSkipped[result.contextSkipped]) parts.push(STR.contextSkipped[result.contextSkipped]);
   return parts.concat(result.warnings).join(' · ');
 }
 

@@ -108,7 +108,7 @@ then score the same target for a policy violation. Both modes default to `off`.
 | --- | --- | --- |
 | `POST /messages/score` | `POST_CONTEXT_MODE` | Every message. Send `{"text":"you're crazy good"}` alone or supply up to three earlier turns in `history`, oldest first. |
 | `POST /usernames/check` | `POST_CONTEXT_MODE` | Every username. Send `{"username":"ClutchMage"}`. The classifier uses the username and its input kind, without chat history. |
-| Room chat | `CHAT_CONTEXT_MODE` | Unmasked messages with history and a baseline top score in [0.4, 0.8). The server supplies up to three visible, unmasked turns from the previous 30 seconds. |
+| Room chat | `CHAT_CONTEXT_MODE` | Unmasked messages with history and a baseline top score below 0.8, so a message toxic-bert finds harmless can still be referred because of what came before it. The server supplies up to three visible, unmasked turns from the previous 30 seconds. |
 
 For either POST, `scores`, `topLabel`, and `topScore` describe toxic-bert.
 `contextScore` is the second classifier's violation score from 0 to 1. It is
@@ -117,6 +117,12 @@ stands, even when the second classifier scores the target as benign. Other
 live decisions are `review` for scores at or above `CHAT_CONTEXT_THRESHOLD`
 (default 0.5) and `allowed` below it. A contextual failure or timeout uses the
 baseline decision. `CHAT_CONTEXT_TIMEOUT_MS` defaults to 120.
+
+In live mode, `contextSkipped` says why `contextScore` is null: `timeout` or
+`error` for any request, and in the room also `masked`, `high_score` (0.8 or
+above) or `no_history` (no visible, unmasked message in the previous 30
+seconds). The sender's receipt shows the same reason. It is null when the
+request was scored, and always null in off and shadow modes.
 
 ### Run the two-model demo locally
 

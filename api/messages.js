@@ -138,6 +138,9 @@ If the baseline model is unavailable the message goes to review with a warning, 
     freeCalls: 'Free calls per account',
     history: 'Optional prior turns, oldest first. Speaker is relative to the author of the target message.',
     contextScore: 'Second-stage policy violation score. Null when no live contextual score was obtained.',
+    contextSkipped:
+      'Why `contextScore` is null in live mode: `timeout` or `error` for any request; ' +
+      '`no_history`, `masked` or `high_score` only in the chat room. Null when scored, or when contextual scoring is off or in shadow mode.',
     scores: 'Baseline toxic-bert probability per label (0 to 1). Null when the model was unavailable.',
     usageApiCalls: 'Counted API calls, including this one',
     displayText: 'The text to show: every character is `*` when masked',

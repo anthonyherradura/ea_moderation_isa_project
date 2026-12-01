@@ -17,16 +17,29 @@ async function judge({ kind, text, history }) {
   return score;
 }
 
-export function shouldRouteContext({ source, history, decision, topScore }) {
-  if (source === 'direct') return true;
-  return history.length > 0 && decision !== 'masked' && topScore >= 0.4 && topScore < 0.8;
+/** Why a message does not go to the second stage, or null when it does.
+ *  Room messages with a low baseline score are checked too: harmless words can be a
+ *  violation in context ("keep it up" after "everyone call her names until she quits").
+ *  A baseline mask stands, and at 0.8 or above the message already goes to review. */
+export function contextSkipReason({ source, history, decision, topScore }) {
+  if (source === 'direct') return null;
+  if (decision === 'masked') return 'masked';
+  if (topScore >= 0.8) return 'high_score';
+  if (history.length === 0) return 'no_history';
+  return null;
 }
 
+export const shouldRouteContext = (input) => contextSkipReason(input) === null;
+
+/** Returns { decision, contextScore, contextSkipped }. In live mode contextSkipped says
+ *  why there is no contextScore; off and shadow modes leave it null. */
 export async function contextualDecision(input) {
   const { source, kind, decision } = input;
-  const baseline = { decision, contextScore: null };
   const mode = source === 'direct' ? config.postContextMode : config.contextMode;
-  if (mode === 'off' || !shouldRouteContext(input)) return baseline;
+  const baseline = (contextSkipped = null) => ({ decision, contextScore: null, contextSkipped });
+  if (mode === 'off') return baseline();
+  const skipped = contextSkipReason(input);
+  if (skipped) return baseline(mode === 'live' ? skipped : null);
 
   async function evaluate() {
     const contextScore = await judge(input);
@@ -46,13 +59,13 @@ export async function contextualDecision(input) {
       .then((result) => console.info('context shadow', { source, kind, baseline: decision, ...result }))
       .catch((err) => console.warn(`context shadow failed: ${err.message}`))
       .finally(() => pendingShadow.delete(key));
-    return baseline;
+    return baseline();
   }
 
   try {
-    return await evaluate();
+    return { ...(await evaluate()), contextSkipped: null };
   } catch (err) {
     console.warn(`context inference failed: ${err.message}`);
-    return baseline;
+    return baseline(err.name === 'TimeoutError' ? 'timeout' : 'error');
   }
 }

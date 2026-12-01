@@ -129,6 +129,7 @@ function onConnect(ws, user) {
                     topLabel: r.topLabel,
                     topScore: r.topScore,
                     contextScore: r.contextScore,
+                    contextSkipped: r.contextSkipped,
                     caseId: r.caseId,
                     usage: r.usage,
                     warnings: r.warnings,

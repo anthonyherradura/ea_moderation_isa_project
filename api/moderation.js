@@ -25,12 +25,13 @@ export async function moderate(user, kind, text, source = 'direct', history = []
   let topLabel = null;
   let topScore = null;
   let contextScore = null;
+  let contextSkipped = null;
   let decision;
   let aiDecision;
   try {
     scores = await predict(normalizeForModel(text));
     ({ decision, topLabel, topScore } = decide(text, scores, config.reviewThreshold));
-    ({ decision, contextScore } = await contextualDecision({ source, kind, text, history, decision, topScore }));
+    ({ decision, contextScore, contextSkipped } = await contextualDecision({ source, kind, text, history, decision, topScore }));
     aiDecision = decision;
   } catch (err) {
     // Fallback: if the model is down, a human looks at it instead of the request failing.
@@ -64,6 +65,7 @@ export async function moderate(user, kind, text, source = 'direct', history = []
     topScore,
     scores,
     contextScore,
+    contextSkipped,
     caseId,
     usage: { apiCalls, freeCalls: config.freeCalls },
     warnings,
