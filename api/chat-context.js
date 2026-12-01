@@ -52,7 +52,7 @@ export async function contextualDecision(input) {
     const key = `${source}/${kind}`;
     if (pendingShadow.has(key)) {
       console.info('context shadow skipped: busy', { source, kind });
-      return baseline;
+      return baseline();
     }
     pendingShadow.add(key);
     void evaluate()
