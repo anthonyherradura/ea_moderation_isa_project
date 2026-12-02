@@ -174,6 +174,47 @@ npm run dev -- --no-mock
 Log in at the local API's `/doc/` and try either POST. A numeric
 `contextScore` confirms that the second classifier scored that request.
 
+### The v2 context checkpoint
+
+[eval/context-v2.jsonl](eval/context-v2.jsonl) holds 300 rows: the 92 demo rows plus
+contrast pairs (one reply after a harmless and after a harmful message), praise slang
+with and without history, abuse in the same sentence shapes, and harder usernames.
+[eval/build-context-v2.mjs](eval/build-context-v2.mjs) generates it, runs every row
+through `normalizeForModel` and refuses any row that repeats a held-out probe.
+
+```bash
+node eval/build-context-v2.mjs > eval/context-v2.jsonl
+python inference/train_context.py eval/context-v2.jsonl inference/model/context-v2 --epochs 5
+```
+
+[eval/probe-context.mjs](eval/probe-context.mjs) scores the 47 held-out probes in
+[eval/context-probes.jsonl](eval/context-probes.jsonl) against the model at
+`INFERENCE_URL`, both as the plain context score and through the API's gate:
+
+| Wrong of 47 probes | toxic-bert alone | context score | through the gate |
+| --- | --- | --- | --- |
+| demo checkpoint | 20 | 21 | 18 |
+| v2 | 20 | 5 | 6 |
+
+v2 does not need the gate. To turn it off, set `CONTEXT_ALONE_MESSAGE_AT=0.5`,
+`CONTEXT_ALONE_USERNAME_AT=0.5`, `CONTEXT_MIN_LIFT=0` and `CONTEXT_ANCHOR_AT=0.01`.
+v2 still misses "do it" after a self-harm message and flags "leave him alone guys"
+after a harassment message.
+
+On Railway the inference service keeps checkpoints on a volume at `/checkpoints`. To
+train v2 there, open the service's Console and run (toxic-bert is already in
+`/app/model`):
+
+```bash
+cd /app
+RAW=https://raw.githubusercontent.com/anthonyherradura/ea_moderation_isa_project/main
+curl -fsSO $RAW/inference/train_context.py
+curl -fsS $RAW/eval/context-v2.jsonl -o /tmp/context-v2.jsonl
+nohup python train_context.py /tmp/context-v2.jsonl /checkpoints/context-v2   --base /app/model --epochs 5 > /checkpoints/context-v2.log 2>&1 &
+```
+
+Then set `CONTEXT_MODEL_DIR=/checkpoints/context-v2` and redeploy.
+
 ### Train and evaluate
 
 Prepare adjudicated JSONL containing the raw target in `text` and a boolean
