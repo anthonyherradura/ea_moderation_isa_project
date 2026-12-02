@@ -116,7 +116,7 @@ For either POST, `scores`, `topLabel`, and `topScore` describe toxic-bert.
 stands, even when the second classifier scores the target as benign. Other
 live decisions are `review` for scores at or above `CHAT_CONTEXT_THRESHOLD`
 (default 0.5) and `allowed` below it. A contextual failure or timeout uses the
-baseline decision. `CHAT_CONTEXT_TIMEOUT_MS` defaults to 120.
+baseline decision. `CHAT_CONTEXT_TIMEOUT_MS` defaults to 3000.
 
 In live mode, `contextSkipped` says why `contextScore` is null: `timeout` or
 `error` for any request, and in the room also `masked`, `high_score` (0.8 or
@@ -142,6 +142,10 @@ A message with history costs 2 + (number of turns) parallel context calls. These
 values were fit to a handful of cases and should be re-picked on held-out data.
 The model still over-scores some praise on its own ("you are cracked at this game"
 0.62, "you guys are nuts" 0.78); only retraining fixes that.
+
+The API also calls both models every `INFERENCE_KEEPWARM_MS` (60 s). After seven
+idle hours on Railway the first calls took 2 to 3 s and the context check timed out;
+the pings keep the service warm so the first message after a quiet spell is fast.
 
 ### Run the two-model demo locally
 

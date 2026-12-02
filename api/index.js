@@ -11,6 +11,7 @@ import { authRouter, countUsage, requireAuth, requireRole } from './auth.js';
 import { moderationRouter } from './moderation.js';
 import { attachChat } from './chat.js';
 import { openapi } from './openapi.js';
+import { startKeepWarm } from './keep-warm.js';
 
 const app = express();
 app.set('trust proxy', config.trustProxy);
@@ -67,5 +68,6 @@ app.use((err, req, res, next) => {
 await initDb();
 const server = app.listen(config.port, () => {
   console.log(`API on port ${config.port} /api/v1  (model at ${config.inferenceUrl})`);
+  startKeepWarm();
 });
 attachChat(server);

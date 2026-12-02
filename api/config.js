@@ -25,7 +25,7 @@ if (production && (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || env.JWT_SECR
 const contextMode = env.CHAT_CONTEXT_MODE ?? 'off';
 const postContextMode = env.POST_CONTEXT_MODE ?? 'off';
 const contextThreshold = Number(env.CHAT_CONTEXT_THRESHOLD ?? 0.5);
-const contextTimeoutMs = Number(env.CHAT_CONTEXT_TIMEOUT_MS ?? 120);
+const contextTimeoutMs = Number(env.CHAT_CONTEXT_TIMEOUT_MS ?? 3000);
 // Gates on the context model (see contextVerdict in chat-context.js). Interim values
 // fit to the demo checkpoint's scores on a handful of cases; tune on held-out data.
 const contextAloneAt = {
