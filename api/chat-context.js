@@ -1,12 +1,17 @@
 import { config } from './config.js';
+import { normalizeForModel } from './decide.js';
 
 const pendingShadow = new Set();
 
 async function judge({ kind, text, history }) {
+  // The same slang rewrite toxic-bert gets ("goat" -> "greatest of all time"), for the
+  // target and every turn. Raw "you're the goat" scored 0.75 here and, left in the room
+  // history, pushed the next harmless messages ("gg wp", "nice shot man") to about 0.7.
+  const turns = history.map((turn) => ({ ...turn, text: normalizeForModel(turn.text) }));
   const response = await fetch(`${config.inferenceUrl}/predict/context`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind, text, history }),
+    body: JSON.stringify({ kind, text: normalizeForModel(text), history: turns }),
     signal: AbortSignal.timeout(config.contextTimeoutMs),
   });
   if (!response.ok) throw new Error(`context inference returned HTTP ${response.status}`);
