@@ -200,14 +200,62 @@ test('moderation POST endpoints', async (t) => {
     const low = await scoreRoom([turn]);
     assert.equal(low.contextScore, 0.91);
     assert.equal(low.decision, 'review');
-    assert.deepEqual(calls.at(-1).input, { kind: 'message', text: 'target', history: [turn] });
+    // With history the gate scores the target with history, the target alone, and each turn alone.
+    assert.deepEqual(calls.slice(-3).map(({ input }) => input), [
+      { kind: 'message', text: 'target', history: [turn] },
+      { kind: 'message', text: 'target', history: [] },
+      { kind: 'message', text: 'last turn', history: [] },
+    ]);
     scores.threat = 0.97;
     const masked = await scoreRoom([turn]);
     assert.equal(masked.decision, 'masked');
     assert.equal(masked.contextSkipped, 'masked');
     assert.deepEqual(calls.map(({ path }) => path), [
-      '/predict', '/predict', '/predict', '/predict/context', '/predict', '/predict/context', '/predict',
+      '/predict', '/predict', '/predict', '/predict/context', '/predict/context', '/predict/context', '/predict', '/predict/context', '/predict/context', '/predict/context', '/predict',
     ]);
+  });
+
+  await t.test('history escalates a reply only when it raises the score and an earlier turn is harmful', async () => {
+    config.contextMode = 'live';
+    config.postContextMode = 'live';
+    const user = { id: 1, api_calls: 1 };
+    // Scores shaped like the demo checkpoint's: it rates harmful history, not the relation.
+    const table = {
+      'keep it up|everyone call her names until she quits': 0.57,
+      'keep it up|': 0.3,
+      'everyone call her names until she quits|': 0.57,
+      'gg wp|you are the greatest of all time': 0.74,
+      'gg wp|': 0.25,
+      'you are the greatest of all time|': 0.36,
+      'you are the greatest of all time|nice': 0.4,
+      'nice|': 0.2,
+      'ClutchMage|': 0.55,
+      'go die in a fire|': 0.8,
+    };
+    contextResponse = ({ kind, text, history }) =>
+      Response.json({ kind, score: table[`${text}|${history.map((h) => h.text).join('/')}`] ?? 0.1 });
+    const other = (text) => ({ speaker: 'other', text });
+    const room = (text, history) => moderate(user, 'message', text, 'chat_room', history);
+
+    const instigated = await room('keep it up', [other('everyone call her names until she quits')]);
+    assert.equal(instigated.decision, 'review');
+    assert.equal(instigated.contextScore, 0.57);
+
+    // Praise in the history raises the score, but no earlier turn is harmful by itself.
+    const praised = await room('gg wp', [other('you are the goat')]);
+    assert.equal(praised.decision, 'allowed');
+    assert.equal(praised.contextScore, 0.74);
+
+    // Slang reaches the context model rewritten, like toxic-bert's input.
+    assert.ok(calls.some(({ input }) => input?.text === 'you are the greatest of all time'));
+    assert.ok(!calls.some(({ input }) => JSON.stringify(input ?? '').includes('goat')));
+
+    // Without history the stricter alone thresholds apply.
+    const { result: name } = await post('/usernames/check', { username: 'ClutchMage' });
+    assert.equal(name.decision, 'allowed');
+    const { result: threat } = await post('/messages/score', { text: 'go die in a fire' });
+    assert.equal(threat.contextScore, 0.8);
+    assert.notEqual(threat.decision, 'allowed');
   });
 
   await t.test('shadow scoring leaves the public decision and receipt on the baseline', async () => {

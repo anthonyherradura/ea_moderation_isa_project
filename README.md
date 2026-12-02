@@ -124,6 +124,25 @@ above) or `no_history` (no visible, unmasked message in the previous 30
 seconds). The sender's receipt shows the same reason. It is null when the
 request was scored, and always null in off and shadow modes.
 
+### How the context gate decides
+
+The demo checkpoint scores the words in the history more than the reply's relation
+to it ("everyone call her names until she quits" scores 0.57 alone, the same as
+"keep it up" after it), so its score is not used on its own. Target and history are
+first given the same slang rewrite as toxic-bert ("goat" becomes "greatest of all
+time"). Then a message goes to review when either:
+
+- the target scored **alone** reaches `CONTEXT_ALONE_MESSAGE_AT` (0.6), or
+  `CONTEXT_ALONE_USERNAME_AT` (0.6) for usernames; or
+- it has history, and the score **with history** reaches `CHAT_CONTEXT_THRESHOLD`
+  (0.5), the history raises it by at least `CONTEXT_MIN_LIFT` (0.05) over the target
+  alone, and at least one earlier turn scores `CONTEXT_ANCHOR_AT` (0.55) on its own.
+
+A message with history costs 2 + (number of turns) parallel context calls. These
+values were fit to a handful of cases and should be re-picked on held-out data.
+The model still over-scores some praise on its own ("you are cracked at this game"
+0.62, "you guys are nuts" 0.78); only retraining fixes that.
+
 ### Run the two-model demo locally
 
 The local checkpoint at `inference/model/post-context-demo` was initialized from

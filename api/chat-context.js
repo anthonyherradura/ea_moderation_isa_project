@@ -36,6 +36,29 @@ export function contextSkipReason({ source, history, decision, topScore }) {
 
 export const shouldRouteContext = (input) => contextSkipReason(input) === null;
 
+/** The context model alone scores the words in the history more than the reply's relation
+ *  to it: "everyone call her names until she quits" scores 0.57 by itself, the same as
+ *  "keep it up" after it. So history may only escalate a reply when (1) the reply with
+ *  history reaches the threshold, (2) the history raises its score over the reply alone,
+ *  and (3) an earlier turn looks harmful on its own. A reply that is harmful by itself is
+ *  flagged at the stricter alone threshold. Returns the with-history score for display. */
+async function contextVerdict({ kind, text, history }) {
+  const { contextThreshold, contextAloneAt, contextMinLift, contextAnchorAt } = config;
+  if (history.length === 0) {
+    const alone = await judge({ kind, text, history });
+    return { contextScore: alone, flagged: alone >= contextAloneAt[kind] };
+  }
+  const [withHistory, alone, ...turnScores] = await Promise.all([
+    judge({ kind, text, history }),
+    judge({ kind, text, history: [] }),
+    ...history.map((turn) => judge({ kind: 'message', text: turn.text, history: [] })),
+  ]);
+  const contextual = withHistory >= contextThreshold
+    && withHistory - alone >= contextMinLift
+    && Math.max(...turnScores) >= contextAnchorAt;
+  return { contextScore: withHistory, flagged: contextual || alone >= contextAloneAt[kind] };
+}
+
 /** Returns { decision, contextScore, contextSkipped }. In live mode contextSkipped says
  *  why there is no contextScore; off and shadow modes leave it null. */
 export async function contextualDecision(input) {
@@ -47,9 +70,8 @@ export async function contextualDecision(input) {
   if (skipped) return baseline(mode === 'live' ? skipped : null);
 
   async function evaluate() {
-    const contextScore = await judge(input);
-    const candidate = decision === 'masked' ? 'masked'
-      : contextScore >= config.contextThreshold ? 'review' : 'allowed';
+    const { contextScore, flagged } = await contextVerdict(input);
+    const candidate = decision === 'masked' ? 'masked' : flagged ? 'review' : 'allowed';
     return { decision: candidate, contextScore };
   }
 

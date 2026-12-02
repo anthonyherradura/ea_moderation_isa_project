@@ -26,6 +26,14 @@ const contextMode = env.CHAT_CONTEXT_MODE ?? 'off';
 const postContextMode = env.POST_CONTEXT_MODE ?? 'off';
 const contextThreshold = Number(env.CHAT_CONTEXT_THRESHOLD ?? 0.5);
 const contextTimeoutMs = Number(env.CHAT_CONTEXT_TIMEOUT_MS ?? 120);
+// Gates on the context model (see contextVerdict in chat-context.js). Interim values
+// fit to the demo checkpoint's scores on a handful of cases; tune on held-out data.
+const contextAloneAt = {
+  message: Number(env.CONTEXT_ALONE_MESSAGE_AT ?? 0.6),
+  username: Number(env.CONTEXT_ALONE_USERNAME_AT ?? 0.6),
+};
+const contextMinLift = Number(env.CONTEXT_MIN_LIFT ?? 0.05);
+const contextAnchorAt = Number(env.CONTEXT_ANCHOR_AT ?? 0.55);
 
 if (!['off', 'shadow', 'live'].includes(contextMode)) {
   throw new Error('CHAT_CONTEXT_MODE must be off, shadow, or live');
@@ -36,6 +44,16 @@ if (!['off', 'shadow', 'live'].includes(postContextMode)) {
 if (!(contextThreshold > 0 && contextThreshold < 1)) {
   throw new Error('CHAT_CONTEXT_THRESHOLD must be between 0 and 1');
 }
+for (const [name, value] of Object.entries({
+  CONTEXT_ALONE_MESSAGE_AT: contextAloneAt.message,
+  CONTEXT_ALONE_USERNAME_AT: contextAloneAt.username,
+  CONTEXT_ANCHOR_AT: contextAnchorAt,
+})) {
+  if (!(value > 0 && value < 1)) throw new Error(`${name} must be between 0 and 1`);
+}
+if (!(contextMinLift >= 0 && contextMinLift < 1)) {
+  throw new Error('CONTEXT_MIN_LIFT must be from 0 to below 1');
+}
 if (!Number.isSafeInteger(contextTimeoutMs) || contextTimeoutMs < 1 || contextTimeoutMs > 5000) {
   throw new Error('CHAT_CONTEXT_TIMEOUT_MS must be an integer from 1 to 5000');
 }
@@ -45,6 +63,9 @@ export const config = {
   postContextMode,
   contextThreshold,
   contextTimeoutMs,
+  contextAloneAt,
+  contextMinLift,
+  contextAnchorAt,
   production,
   port: Number(env.PORT ?? 3000),
   clientOrigins: required('CLIENT_ORIGINS').split(',').map((s) => s.trim()),
